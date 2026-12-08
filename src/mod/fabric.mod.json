@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "cobbleverse_boot_optimizer",
+  "version": "1.0.0",
+  "name": "COBBLEVERSE Boot Optimizer",
+  "description": "Boot and existing-world join performance optimizer for Minecraft 1.21.1 Fabric / COBBLEVERSE. Automatically installs config/boot.jar on first launch.",
+  "authors": [
+    "mihile"
+  ],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "preLaunch": [
+      "cobbleverseboot.BootJarInstaller"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.1",
+    "java": ">=21"
+  }
+}
