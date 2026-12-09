@@ -1,5 +1,7 @@
 # COBBLEVERSE Boot Optimizer
 
+**한국어** | [English](README.en.md)
+
 Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **기존 싱글플레이 월드 진입 속도**를 최적화하는 Java Agent(`boot.jar`) + 자동 설치 Fabric 모드입니다.
 
 ---

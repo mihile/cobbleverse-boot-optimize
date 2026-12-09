@@ -7,6 +7,11 @@
   "authors": [
     "mihile"
   ],
+  "contact": {
+    "homepage": "https://github.com/mihile/cobbleverse-boot-optimizer",
+    "sources": "https://github.com/mihile/cobbleverse-boot-optimizer",
+    "issues": "https://github.com/mihile/cobbleverse-boot-optimizer/issues"
+  },
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
