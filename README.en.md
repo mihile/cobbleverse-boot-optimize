@@ -23,7 +23,7 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 
 ## Installation & Usage
 
-1. Download `cobbleverse-boot-optimizer-1.0.1.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder, replacing the previous version.
+1. Download `cobbleverse-boot-optimizer-1.0.0.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder, replacing the previous version.
 2. Launch the game **once** — the mod will automatically extract `minecraft/config/boot.jar` during `preLaunch`.
 3. Add the following to your launcher's (e.g., PrismLauncher) **JVM Arguments** and relaunch:
    ```text
@@ -98,4 +98,4 @@ If ZaMega reports a missing `cobblemon:mega_z` sub-dex, place the release's `cob
 .\build.ps1
 ```
 
-Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.1.jar` and `dist/boot.jar`.
+Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.0.jar` and `dist/boot.jar`.

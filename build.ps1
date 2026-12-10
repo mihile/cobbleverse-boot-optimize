@@ -53,7 +53,7 @@ Copy-Item -LiteralPath "$root\src\mod\fabric.mod.json" -Destination "$build\mod\
 New-Item -ItemType Directory -Force -Path "$build\mod\META-INF" | Out-Null
 Copy-Item -LiteralPath $bootJar -Destination "$build\mod\META-INF\boot.jar"
 
-$modJar = Join-Path $dist "cobbleverse-boot-optimizer-1.0.1.jar"
+$modJar = Join-Path $dist "cobbleverse-boot-optimizer-1.0.0.jar"
 & $jar cf $modJar -C "$build\mod" .
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

@@ -23,7 +23,7 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
 
 ## 설치 및 사용 방법
 
-1. [Releases](../../releases)에서 `cobbleverse-boot-optimizer-1.0.1.jar`를 다운로드해 인스턴스의 `minecraft/mods/` 폴더에 넣습니다. 기존 버전은 교체합니다.
+1. [Releases](../../releases)에서 `cobbleverse-boot-optimizer-1.0.0.jar`를 다운로드해 인스턴스의 `minecraft/mods/` 폴더에 넣습니다. 기존 버전은 교체합니다.
 2. 게임을 **1회 실행**하면 모드 초기화 시점에 자동으로 `minecraft/config/boot.jar`가 생성됩니다.
 3. 런처(PrismLauncher 등)의 **JVM 인자(Java Arguments)** 에 아래 옵션을 추가하고 다시 실행합니다:
    ```text
@@ -98,4 +98,4 @@ ZaMega의 `cobblemon:mega_z` 도감 참조 오류가 발생하는 월드는 릴�
 .\build.ps1
 ```
 
-빌드 결과물은 `dist/cobbleverse-boot-optimizer-1.0.1.jar` 및 `dist/boot.jar`에 생성됩니다.
+빌드 결과물은 `dist/cobbleverse-boot-optimizer-1.0.0.jar` 및 `dist/boot.jar`에 생성됩니다.
