@@ -92,8 +92,12 @@ To update an existing agent, close the game and replace `config/boot.jar` with `
 
 ## Building from Source (Windows PowerShell)
 
+Install JDK 21 or newer and set `JAVA_HOME` or `PATH`. The script downloads the pinned build dependencies from Maven Central and Fabric Maven and checks their SHA-256 hashes.
+
 ```powershell
 .\build.ps1
 ```
+
+Use `-JdkBin` to select a specific JDK's `bin` directory. For an offline build, use `-PrismLibs` with a PrismLauncher `libraries` directory containing the required files.
 
 Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.0.jar` and `dist/boot.jar`.
