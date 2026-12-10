@@ -23,7 +23,7 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 
 ## Installation & Usage
 
-1. Download `cobbleverse-boot-optimizer-1.0.0.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder, replacing the previous version.
+1. Download `cobbleverse-boot-optimize-1.0.0.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder, replacing the previous version.
 2. Launch the game **once** — the mod will automatically extract `minecraft/config/boot.jar` during `preLaunch`.
 3. Add the following to your launcher's (e.g., PrismLauncher) **JVM Arguments** and relaunch:
    ```text
@@ -100,4 +100,4 @@ Install JDK 21 or newer and set `JAVA_HOME` or `PATH`. The script downloads the 
 
 Use `-JdkBin` to select a specific JDK's `bin` directory. For an offline build, use `-PrismLibs` with a PrismLauncher `libraries` directory containing the required files.
 
-Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.0.jar` and `dist/boot.jar`.
+Build outputs are generated in `dist/cobbleverse-boot-optimize-1.0.0.jar` and `dist/boot.jar`.
