@@ -8,7 +8,7 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 
 ## Before & After Benchmark (E2E Measured)
 
-> **Test Environment**: Windows 11, Ryzen 7 7800X3D, RTX 3080, GraalVM JDK 21, Fabric Loader 0.20.1, COBBLEVERSE 1.8.1 (139+ mods, Iris shaders enabled)
+> **v35 Test Environment**: Windows 11, Ryzen 7 7800X3D, RTX 3080, GraalVM JDK 21, Fabric Loader 0.20.1, COBBLEVERSE 1.8.1 (139+ mods, Iris shaders enabled)
 
 | Phase | Before | After (Warm Cache) | Reduction |
 | :--- | ---: | ---: | ---: |
@@ -16,19 +16,23 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 | **Existing Singleplayer World Join (`Open → Joined`)** | `13.43s` | **`~8.5s`** | **-36.7%** |
 | **Time to Playable (incl. Iris Overworld shaders)** | `16.90s` | **`~10.0s`** | **-40.8%** |
 
-- On the first launch, persistent caches (`config/boot_mixin_cache.bin`, `config/boot_iris_glsl_cache.bin`, `config/boot_iris_jcpp_cache.bin`) are generated automatically; the warm-cache performance above applies from the second launch onward.
-- Whenever your mod list or mod versions change, caches are automatically invalidated and rebuilt using a SHA-256 fingerprint.
+- The first launch creates persistent caches (`config/boot_mixin_cache.bin`, `config/boot_iris_glsl_cache.bin`, `config/boot_iris_jcpp_cache.bin`) for reuse on subsequent launches.
+- The Mixin cache rebuilds when its format, mod set, or relevant configuration changes.
 
 ---
 
 ## Installation & Usage
 
-1. Download `cobbleverse-boot-optimizer-1.0.0.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder.
+1. Download `cobbleverse-boot-optimizer-1.0.1.jar` from [Releases](../../releases) and place it in your instance's `minecraft/mods/` folder, replacing the previous version.
 2. Launch the game **once** — the mod will automatically extract `minecraft/config/boot.jar` during `preLaunch`.
 3. Add the following to your launcher's (e.g., PrismLauncher) **JVM Arguments** and relaunch:
    ```text
    -Xverify:none -javaagent:config/boot.jar
    ```
+
+To update an existing `config/boot.jar`, close the game and replace it with the release's `boot.jar`. On a server, replace `config/boot.jar` and use the same JVM arguments.
+
+If ZaMega reports a missing `cobblemon:mega_z` sub-dex, place the release's `cobbleverse-dex-fix.zip` in that world's `datapacks/` directory and restart or run `/reload`. The datapack clears the reference to the missing sub-dex.
 
 ---
 
@@ -37,8 +41,8 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 <details>
 <summary><strong>1. Class Loading &amp; Mixin Bytecode Caching</strong></summary>
 
-- **Safe Mixin Transformation Cache (`BMX4`, `config/boot_mixin_cache.bin`)**:
-  - Caches Fabric/Sponge Mixin runtime bytecode transformations to disk and pre-defines 27,000+ classes in parallel across 6 threads on subsequent launches.
+- **Mixin Transformation Cache (`BMX5`, `config/boot_mixin_cache.bin`)**:
+  - Caches Fabric/Sponge Mixin runtime bytecode transformations to disk and reuses them when Fabric requests classes on subsequent launches.
   - Automatically excludes patterns with per-run randomized hash suffixes (`@ModifyArgs`, `LocalRefImpl`, `$md$`, `mixinextras$bridge$`) to prevent runtime `NoSuchMethodError` crashes.
   - Incrementally saves additional classes loaded during world join.
 
@@ -94,4 +98,4 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
 .\build.ps1
 ```
 
-Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.0.jar` and `dist/boot.jar`.
+Build outputs are generated in `dist/cobbleverse-boot-optimizer-1.0.1.jar` and `dist/boot.jar`.

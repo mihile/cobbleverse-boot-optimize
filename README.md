@@ -8,7 +8,7 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
 
 ## 최적화 전후 비교 (E2E 실측)
 
-> **측정 환경**: Windows 11, Ryzen 7 7800X3D, RTX 3080, GraalVM JDK 21, Fabric Loader 0.20.1, COBBLEVERSE 1.8.1 (139+ 모드, Iris 셰이더 활성화)
+> **v35 측정 환경**: Windows 11, Ryzen 7 7800X3D, RTX 3080, GraalVM JDK 21, Fabric Loader 0.20.1, COBBLEVERSE 1.8.1 (139+ 모드, Iris 셰이더 활성화)
 
 | 측정 구간 | 최적화 전 | 최적화 후 (웜 캐시) | 단축률 |
 | :--- | ---: | ---: | ---: |
@@ -16,19 +16,23 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
 | **기존 싱글플레이 월드 진입 (`Open → Joined`)** | `13.43s` | **`~8.5s`** | **-36.7%** |
 | **플레이 가능 시점 (Iris Overworld 셰이더 포함)** | `16.90s` | **`~10.0s`** | **-40.8%** |
 
-- 첫 실행 시 캐시(`config/boot_mixin_cache.bin`, `config/boot_iris_glsl_cache.bin`, `config/boot_iris_jcpp_cache.bin`)가 자동 생성되며, 2회차 실행부터 위 성능이 적용됩니다.
-- 모드 구성이나 버전이 변경되면 SHA-256 지문으로 캐시가 자동 무효화·재생성됩니다.
+- 첫 실행 시 캐시(`config/boot_mixin_cache.bin`, `config/boot_iris_glsl_cache.bin`, `config/boot_iris_jcpp_cache.bin`)가 자동 생성되며, 다음 실행에서 재사용됩니다.
+- Mixin 캐시는 형식, 모드 구성 또는 관련 설정이 바뀌면 다시 생성됩니다.
 
 ---
 
 ## 설치 및 사용 방법
 
-1. [Releases](../../releases)에서 `cobbleverse-boot-optimizer-1.0.0.jar`를 다운로드해 인스턴스의 `minecraft/mods/` 폴더에 넣습니다.
+1. [Releases](../../releases)에서 `cobbleverse-boot-optimizer-1.0.1.jar`를 다운로드해 인스턴스의 `minecraft/mods/` 폴더에 넣습니다. 기존 버전은 교체합니다.
 2. 게임을 **1회 실행**하면 모드 초기화 시점에 자동으로 `minecraft/config/boot.jar`가 생성됩니다.
 3. 런처(PrismLauncher 등)의 **JVM 인자(Java Arguments)** 에 아래 옵션을 추가하고 다시 실행합니다:
    ```text
    -Xverify:none -javaagent:config/boot.jar
    ```
+
+기존 `config/boot.jar`를 업데이트할 때는 게임을 종료한 다음 릴리스의 `boot.jar`를 직접 교체합니다. 서버에서는 `config/boot.jar`를 교체하고 동일한 JVM 인자를 사용합니다.
+
+ZaMega의 `cobblemon:mega_z` 도감 참조 오류가 발생하는 월드는 릴리스의 `cobbleverse-dex-fix.zip`을 해당 월드의 `datapacks/`에 넣고 재시작하거나 `/reload`를 실행합니다. 이 데이터팩은 존재하지 않는 하위 도감 참조를 비웁니다.
 
 ---
 
@@ -37,8 +41,8 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
 <details>
 <summary><strong>1. 클래스 로딩 &amp; Mixin 바이트코드 캐싱</strong></summary>
 
-- **안전한 Mixin 변환 캐시 (`BMX4`, `config/boot_mixin_cache.bin`)**:
-  - Fabric/Sponge Mixin의 런타임 바이트코드 변환 결과를 디스크에 캐싱하고, 다음 실행 시 6스레드 병렬 사전 정의(`Parallel pre-define`)로 27,000+ 클래스를 고속 로딩합니다.
+- **Mixin 변환 캐시 (`BMX5`, `config/boot_mixin_cache.bin`)**:
+  - Fabric/Sponge Mixin의 런타임 바이트코드 변환 결과를 디스크에 캐싱하고, 다음 실행에서 Fabric이 클래스를 요청할 때 재사용합니다.
   - 실행마다 랜덤 해시 접미사가 바뀌는 `@ModifyArgs`, `LocalRefImpl`, `$md$`, `mixinextras$bridge$` 패턴은 캐시에서 자동 제외해 런타임 `NoSuchMethodError`를 원천 차단합니다.
   - 부팅 후 월드 진입 시 새로 로딩되는 클래스도 증분 저장(Incremental save)합니다.
 
@@ -94,4 +98,4 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
 .\build.ps1
 ```
 
-빌드 결과물은 `dist/cobbleverse-boot-optimizer-1.0.0.jar` 및 `dist/boot.jar`에 생성됩니다.
+빌드 결과물은 `dist/cobbleverse-boot-optimizer-1.0.1.jar` 및 `dist/boot.jar`에 생성됩니다.

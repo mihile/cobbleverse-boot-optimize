@@ -75,8 +75,8 @@ public class BootAgent {
     private static final AtomicInteger statMixinNoOpHits = new AtomicInteger();
     private static final AtomicInteger statMixinMisses = new AtomicInteger();
 
-    // Persistent Post-Mixin Bytecode Cache (BMX4: excludes @ModifyArgs Args$, MixinExtras LocalRefImpl/bridge, and Sponge Mixin $md$ random-hex accessors/invokers)
-    private static final int MIXIN_CACHE_MAGIC = 0x424D5834; // "BMX4"
+    // Persistent post-Mixin bytecode cache (excludes runtime-generated Mixin references).
+    private static final int MIXIN_CACHE_MAGIC = 0x424D5835; // "BMX5"
     private static volatile long mixinCacheFingerprint = 0L;
     private static volatile boolean mixinCacheLoaded = false;
     private static volatile boolean mixinCacheSaved = false;
@@ -84,16 +84,12 @@ public class BootAgent {
     private static volatile CompletableFuture<Void> mixinCacheLoadFuture = null;
     private static final ConcurrentHashMap<String, byte[]> mixinByteCache = new ConcurrentHashMap<>(16384);
     private static final Set<String> mixinNoOpCache = ConcurrentHashMap.newKeySet(24576);
-    private static volatile List<String> mixinLoadOrder = Collections.emptyList();
     private static final ConcurrentHashMap<String, byte[]> recordedModified = new ConcurrentHashMap<>(16384);
     private static final Set<String> recordedNoOp = ConcurrentHashMap.newKeySet(24576);
-    private static final ConcurrentLinkedQueue<String> recordedOrder = new ConcurrentLinkedQueue<>();
     private static volatile java.lang.reflect.Method mixinTransformMethod = null;
-    private static volatile ClassLoader knotLoaderRef = null;
-    private static volatile boolean predefineStarted = false;
 
     public static void premain(String agentArgs, Instrumentation inst) {
-        log("BootAgent v35 (BMX4 pure performance optimizer) premain started");
+        log("BootAgent v36 (BMX5 on-demand Mixin cache) premain started");
         loadBootHooksBytes();
         startLoadMixinCacheAsync();
         installStartupNetworkGuard();
@@ -146,7 +142,7 @@ public class BootAgent {
                 int magic = in.readInt();
                 long fp = in.readLong();
                 if (magic != MIXIN_CACHE_MAGIC || fp != mixinCacheFingerprint) {
-                    log("Mixin cache invalidated (mods/config changed), will rebuild");
+                    log("Mixin cache invalidated (format or fingerprint changed), will rebuild");
                     return;
                 }
                 int modCount = in.readInt();
@@ -161,19 +157,12 @@ public class BootAgent {
                 for (int i = 0; i < noopCount; i++) {
                     mixinNoOpCache.add(in.readUTF());
                 }
-                int orderCount = in.readInt();
-                List<String> order = new ArrayList<>(orderCount);
-                for (int i = 0; i < orderCount; i++) {
-                    order.add(in.readUTF());
-                }
-                mixinLoadOrder = order;
                 mixinCacheLoaded = true;
                 long ms = (System.nanoTime() - t0) / 1_000_000L;
-                log("Async loaded safe Mixin cache in " + ms + "ms (modified=" + modCount + ", noop=" + noopCount + ", order=" + orderCount + ")");
+                log("Async loaded safe Mixin cache in " + ms + "ms (modified=" + modCount + ", noop=" + noopCount + ")");
             } catch (Throwable t) {
                 mixinByteCache.clear();
                 mixinNoOpCache.clear();
-                mixinLoadOrder = Collections.emptyList();
                 mixinCacheLoaded = false;
                 log("Failed to load Mixin cache: " + t);
             }
@@ -222,10 +211,6 @@ public class BootAgent {
             mods.putAll(recordedModified);
             Set<String> noops = new HashSet<>(mixinNoOpCache);
             noops.addAll(recordedNoOp);
-            // Keep mixinLoadOrder strictly boot-only (so boot time stays <=20s), while caching world-join bytecode!
-            LinkedHashSet<String> orderSet = mixinCacheLoaded
-                ? new LinkedHashSet<>(mixinLoadOrder)
-                : new LinkedHashSet<>(recordedOrder);
             try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmpFile), 524288))) {
                 out.writeInt(MIXIN_CACHE_MAGIC);
                 out.writeLong(mixinCacheFingerprint);
@@ -240,10 +225,6 @@ public class BootAgent {
                 for (String s : noops) {
                     out.writeUTF(s);
                 }
-                out.writeInt(orderSet.size());
-                for (String s : orderSet) {
-                    out.writeUTF(s);
-                }
             }
             Files.move(tmpFile, cacheFile, StandardCopyOption.REPLACE_EXISTING);
             // Fold into live caches so we don't re-save the same classes
@@ -252,7 +233,7 @@ public class BootAgent {
             recordedModified.clear();
             recordedNoOp.clear();
             long ms = (System.nanoTime() - t0) / 1_000_000L;
-            log(label + " in " + ms + "ms (modified=" + mods.size() + ", noop=" + noops.size() + ", order=" + orderSet.size() + ")");
+            log(label + " in " + ms + "ms (modified=" + mods.size() + ", noop=" + noops.size() + ")");
         } catch (Throwable t) {
             log("Failed to save Mixin cache: " + t);
         }
@@ -289,16 +270,14 @@ public class BootAgent {
             if (lf != null && !lf.isDone()) {
                 try { lf.get(); } catch (Throwable ignored) {}
             }
+            // Let Knot load classes on demand. A worker holding a class-loading lock
+            // can deadlock with Mixin when a cache miss or dependency needs transformation.
             mixinSelected = true;
-            if (mixinCacheLoaded) {
-                startParallelClassPredefine();
-            }
         }
         if (name != null && !mixinByteCache.containsKey(name) && !mixinNoOpCache.contains(name)) {
             boolean recorded = false;
             if (raw != null && (res == raw || Arrays.equals(res, raw))) {
                 recordedNoOp.add(name);
-                recordedOrder.add(name);
                 recorded = true;
             } else if (res != null
                     && !containsAscii(res, "org/spongepowered/asm/synthetic/")
@@ -307,7 +286,6 @@ public class BootAgent {
                     && !containsAscii(res, "$md$")
                     && !containsAscii(res, "mixinextras$bridge$")) {
                 recordedModified.put(name, res);
-                recordedOrder.add(name);
                 recorded = true;
             }
             if (recorded && mixinCacheLoaded && mixinSelected) {
@@ -315,68 +293,6 @@ public class BootAgent {
             }
         }
         return res;
-    }
-
-    private static void startParallelClassPredefine() {
-        if (predefineStarted) return;
-        synchronized (BootAgent.class) {
-            if (predefineStarted) return;
-            predefineStarted = true;
-        }
-        Thread coord = new Thread(() -> {
-            long t0 = System.nanoTime();
-            try {
-                for (int i = 0; i < 50 && knotLoaderRef == null; i++) {
-                    Thread.sleep(5);
-                }
-                final ClassLoader cl = knotLoaderRef;
-                if (cl == null) return;
-                List<String> names = mixinLoadOrder;
-                if (names == null || names.isEmpty()) {
-                    names = new ArrayList<>(mixinByteCache.size() + mixinNoOpCache.size());
-                    names.addAll(mixinByteCache.keySet());
-                    names.addAll(mixinNoOpCache);
-                }
-                final int total = names.size();
-                final AtomicInteger idx = new AtomicInteger(0);
-                final AtomicInteger ok = new AtomicInteger(0);
-                int threads = 6;
-                final List<String> finalNames = names;
-                ExecutorService pool = Executors.newFixedThreadPool(threads, r -> {
-                    Thread w = new Thread(r, "BootAgent-PreDefine");
-                    w.setDaemon(true);
-                    w.setPriority(Thread.NORM_PRIORITY - 1);
-                    return w;
-                });
-                List<Future<?>> futs = new ArrayList<>(threads);
-                for (int t = 0; t < threads; t++) {
-                    futs.add(pool.submit(() -> {
-                        while (cacheActive) {
-                            int i = idx.getAndIncrement();
-                            if (i >= total) break;
-                            String cn = finalNames.get(i);
-                            if (cn.startsWith("java.") || cn.startsWith("javax.") || cn.startsWith("jdk.")
-                                    || cn.startsWith("sun.") || cn.startsWith("org.lwjgl.")
-                                    || cn.contains("_generated_") || cn.contains(".generated.")) continue;
-                            ConcurrentHashMap<String, EntryLoc> pidx = primaryIndex;
-                            if (pidx == null || !pidx.containsKey(cn.replace('.', '/') + ".class")) continue;
-                            try {
-                                cl.loadClass(cn);
-                                ok.incrementAndGet();
-                            } catch (Throwable ignored) {}
-                        }
-                    }));
-                }
-                for (Future<?> f : futs) {
-                    try { f.get(); } catch (Throwable ignored) {}
-                }
-                pool.shutdown();
-                long ms = (System.nanoTime() - t0) / 1_000_000L;
-                log("Parallel pre-defined " + ok.get() + "/" + total + " classes in " + ms + "ms (6 threads)");
-            } catch (Throwable ignored) {}
-        }, "BootAgent-PreDefineCoord");
-        coord.setDaemon(true);
-        coord.start();
     }
 
     private static boolean containsAscii(byte[] hay, String needle) {
@@ -414,10 +330,8 @@ public class BootAgent {
                 preScannedJars.clear();
                 mixinByteCache.clear();
                 mixinNoOpCache.clear();
-                mixinLoadOrder = Collections.emptyList();
                 recordedModified.clear();
                 recordedNoOp.clear();
-                recordedOrder.clear();
             } catch (InterruptedException ignored) {}
         }, "BootAgent-CacheCleaner");
         cleaner.setDaemon(true);
@@ -722,15 +636,64 @@ public class BootAgent {
         }
     }
 
+    private static byte[] patchNewPlayerData(byte[] bytes) {
+        String owner = "com/cobblemon/mod/common/api/storage/player/adapter/FileBasedPlayerDataStoreBackend";
+        String data = "com/cobblemon/mod/common/api/storage/player/InstancedPlayerData";
+        ClassReader reader = new ClassReader(bytes);
+        ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        ClassVisitor visitor = new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                MethodVisitor method = super.visitMethod(access, name, descriptor, signature, exceptions);
+                if (!name.equals("loadWithFallback") || !descriptor.equals("(Ljava/util/UUID;Lkotlin/jvm/functions/Function1;)L" + data + ";")) return method;
+                return new MethodVisitor(Opcodes.ASM9, method) {
+                    @Override
+                    public void visitCode() {
+                        super.visitCode();
+                        Label existing = new Label();
+                        super.visitVarInsn(Opcodes.ALOAD, 0);
+                        super.visitVarInsn(Opcodes.ALOAD, 1);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "filePath", "(Ljava/util/UUID;)Ljava/io/File;", false);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/io/File", "exists", "()Z", false);
+                        super.visitJumpInsn(Opcodes.IFNE, existing);
+                        super.visitVarInsn(Opcodes.ALOAD, 0);
+                        super.visitVarInsn(Opcodes.ALOAD, 1);
+                        super.visitLdcInsn("old");
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "filePath", "(Ljava/util/UUID;Ljava/lang/String;)Ljava/io/File;", false);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/io/File", "exists", "()Z", false);
+                        super.visitJumpInsn(Opcodes.IFNE, existing);
+                        super.visitVarInsn(Opcodes.ALOAD, 0);
+                        super.visitVarInsn(Opcodes.ALOAD, 1);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "filePath", "(Ljava/util/UUID;)Ljava/io/File;", false);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/io/File", "getParentFile", "()Ljava/io/File;", false);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, "java/io/File", "mkdirs", "()Z", false);
+                        super.visitInsn(Opcodes.POP);
+                        super.visitVarInsn(Opcodes.ALOAD, 0);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "getDefaultData", "()Lkotlin/jvm/functions/Function1;", false);
+                        super.visitVarInsn(Opcodes.ALOAD, 1);
+                        super.visitMethodInsn(Opcodes.INVOKEINTERFACE, "kotlin/jvm/functions/Function1", "invoke", "(Ljava/lang/Object;)Ljava/lang/Object;", true);
+                        super.visitTypeInsn(Opcodes.CHECKCAST, data);
+                        super.visitInsn(Opcodes.DUP);
+                        super.visitVarInsn(Opcodes.ALOAD, 0);
+                        super.visitInsn(Opcodes.SWAP);
+                        super.visitMethodInsn(Opcodes.INVOKEVIRTUAL, owner, "save", "(L" + data + ";)V", false);
+                        super.visitInsn(Opcodes.ARETURN);
+                        super.visitLabel(existing);
+                        super.visitFrame(Opcodes.F_SAME, 0, null, 0, null);
+                    }
+                };
+            }
+        };
+        reader.accept(visitor, 0);
+        return writer.toByteArray();
+    }
+
     private static void installBytecodePatches(Instrumentation inst) {
         inst.addTransformer(new ClassFileTransformer() {
             @Override
             public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
                                     ProtectionDomain protectionDomain, byte[] classfileBuffer) {
                 if (className == null) return null;
-                if (knotLoaderRef == null && loader != null && loader.getClass().getName().endsWith("KnotClassLoader")) {
-                    knotLoaderRef = loader;
-                }
                 try {
                     if ("net/fabricmc/loader/impl/util/FileSystemUtil".equals(className)) {
                         log("Patched Fabric FileSystemUtil (cache READ_ONLY ZipFileSystems)");
@@ -766,6 +729,10 @@ public class BootAgent {
                         ensureBootHooksInLoader(loader);
                         log("Patched Cobblemon ShowdownThread (async)");
                         return patchShowdownThread(classfileBuffer);
+                    }
+                    if ("com/cobblemon/mod/common/api/storage/player/adapter/FileBasedPlayerDataStoreBackend".equals(className)) {
+                        log("Patched Cobblemon new-player data initialization");
+                        return patchNewPlayerData(classfileBuffer);
                     }
                     if ("com/cobblemon/mod/common/client/render/models/blockbench/repository/VaryingModelRepository".equals(className)) {
                         ensureBootHooksInLoader(loader);

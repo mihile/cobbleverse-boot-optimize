@@ -8,7 +8,13 @@ $root = $PSScriptRoot
 $build = Join-Path $root "build"
 $dist = Join-Path $root "dist"
 
-if (Test-Path $build) { Remove-Item -Recurse -Force $build }
+if (Test-Path -LiteralPath $build) {
+    $resolvedBuild = (Resolve-Path -LiteralPath $build).ProviderPath
+    if ($resolvedBuild -ne $build -or (Get-Item -LiteralPath $build).LinkType) {
+        throw "Unexpected build directory: $resolvedBuild"
+    }
+    Remove-Item -LiteralPath $resolvedBuild -Recurse -Force
+}
 New-Item -ItemType Directory -Force -Path "$build\agent", "$build\mod", $dist | Out-Null
 
 $javac = Join-Path $JdkBin "javac.exe"
@@ -29,25 +35,25 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $manifest = @"
 Manifest-Version: 1.0
-Premain-Class: BootAgent
+Premain-Class: bootagent.BootAgent
 Can-Retransform-Classes: true
 Can-Redefine-Classes: true
 
 "@
-[System.IO.File]::WriteAllText("$build\agent\MANIFEST.MF", $manifest, [System.Text.UTF8Encoding]::new($false))
+[System.IO.File]::WriteAllText("$build\MANIFEST.MF", $manifest, [System.Text.UTF8Encoding]::new($false))
 $bootJar = Join-Path $dist "boot.jar"
-& $jar cfm $bootJar "$build\agent\MANIFEST.MF" -C "$build\agent" .
+& $jar cfm $bootJar "$build\MANIFEST.MF" -C "$build\agent" .
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# 2. Build cobbleverse-boot-optimizer-1.0.0.jar (Fabric Mod bundling META-INF/boot.jar)
+# 2. Build the Fabric mod bundling META-INF/boot.jar
 & $javac --release 21 -encoding UTF-8 -cp $fabricLoaderJar -d "$build\mod" "$root\src\mod\cobbleverseboot\BootJarInstaller.java"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-Copy-Item "$root\src\mod\fabric.mod.json" "$build\mod\fabric.mod.json"
+Copy-Item -LiteralPath "$root\src\mod\fabric.mod.json" -Destination "$build\mod\fabric.mod.json"
 New-Item -ItemType Directory -Force -Path "$build\mod\META-INF" | Out-Null
-Copy-Item $bootJar "$build\mod\META-INF\boot.jar"
+Copy-Item -LiteralPath $bootJar -Destination "$build\mod\META-INF\boot.jar"
 
-$modJar = Join-Path $dist "cobbleverse-boot-optimizer-1.0.0.jar"
+$modJar = Join-Path $dist "cobbleverse-boot-optimizer-1.0.1.jar"
 & $jar cf $modJar -C "$build\mod" .
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
