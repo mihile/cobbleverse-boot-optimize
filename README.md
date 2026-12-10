@@ -30,9 +30,7 @@ Minecraft 1.21.1 (Fabric) / COBBLEVERSE 1.8.1 환경의 **부팅 속도**와 **�
    -Xverify:none -javaagent:config/boot.jar
    ```
 
-기존 `config/boot.jar`를 업데이트할 때는 게임을 종료한 다음 릴리스의 `boot.jar`를 직접 교체합니다. 서버에서는 `config/boot.jar`를 교체하고 동일한 JVM 인자를 사용합니다.
-
-ZaMega의 `cobblemon:mega_z` 도감 참조 오류가 발생하는 월드는 릴리스의 `cobbleverse-dex-fix.zip`을 해당 월드의 `datapacks/`에 넣고 재시작하거나 `/reload`를 실행합니다. 이 데이터팩은 존재하지 않는 하위 도감 참조를 비웁니다.
+기존 에이전트를 업데이트할 때는 게임을 종료한 상태에서 모드 JAR 안의 `META-INF/boot.jar`를 `config/boot.jar`로 교체합니다. 서버에서도 동일한 에이전트와 JVM 인자를 사용할 수 있습니다.
 
 ---
 

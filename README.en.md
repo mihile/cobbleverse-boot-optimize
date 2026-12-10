@@ -30,9 +30,7 @@ A Java Agent (`boot.jar`) + auto-installing Fabric mod that optimizes **client s
    -Xverify:none -javaagent:config/boot.jar
    ```
 
-To update an existing `config/boot.jar`, close the game and replace it with the release's `boot.jar`. On a server, replace `config/boot.jar` and use the same JVM arguments.
-
-If ZaMega reports a missing `cobblemon:mega_z` sub-dex, place the release's `cobbleverse-dex-fix.zip` in that world's `datapacks/` directory and restart or run `/reload`. The datapack clears the reference to the missing sub-dex.
+To update an existing agent, close the game and replace `config/boot.jar` with `META-INF/boot.jar` from the mod JAR. Servers can use the same agent and JVM arguments.
 
 ---
 
